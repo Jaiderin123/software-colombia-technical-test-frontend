@@ -1,3 +1,5 @@
+@import 'tailwindcss';
+
 :root {
   --text: #6b6375;
   --text-h: #08060d;
@@ -51,19 +53,103 @@
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
+  width: 100%;
   min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+  margin: 0;
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  background-color: #091833;
+  color: #ffffff;
+}
+
+@layer components {
+  .cp-page {
+    @apply min-h-screen w-full bg-[#091833] font-sans antialiased text-white;
+  }
+
+  .cp-card {
+    @apply rounded-2xl border border-[#711c91] bg-[#133e7c]/80 p-8 backdrop-blur-sm;
+    box-shadow:
+      0 0 20px rgba(113, 28, 145, 0.45),
+      0 0 40px rgba(10, 189, 198, 0.12);
+  }
+
+  .cp-label {
+    @apply mb-1.5 block text-sm font-medium text-[#0abdc6];
+  }
+
+  .cp-input {
+    @apply w-full rounded-lg border border-[#0abdc6] bg-[#091833] px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-[#0abdc6]/40 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .cp-input:focus {
+    border-color: #0abdc6;
+    box-shadow:
+      0 0 0 2px rgba(10, 189, 198, 0.25),
+      0 0 18px rgba(10, 189, 198, 0.55);
+  }
+
+  .cp-btn-primary {
+    @apply rounded-lg bg-[#ea00d9] px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-70;
+  }
+
+  .cp-btn-primary:hover:not(:disabled) {
+    box-shadow:
+      0 0 18px #ea00d9,
+      0 0 36px rgba(234, 0, 217, 0.45);
+  }
+
+  .cp-btn-secondary {
+    @apply rounded-lg border border-[#0abdc6] bg-transparent px-3 py-2 text-sm font-medium text-[#0abdc6] transition disabled:opacity-60;
+  }
+
+  .cp-btn-secondary:hover:not(:disabled) {
+    @apply bg-[#0abdc6] text-[#091833];
+    box-shadow: 0 0 14px rgba(10, 189, 198, 0.5);
+  }
+
+  .cp-badge-role {
+    @apply inline-flex shrink-0 items-center rounded-full bg-[#711c91] px-2.5 py-1 text-xs font-medium text-[#ea00d9] ring-1 ring-[#0abdc6]/40;
+  }
+
+  .cp-text-glow-magenta {
+    text-shadow:
+      0 0 10px rgba(234, 0, 217, 0.9),
+      0 0 22px rgba(234, 0, 217, 0.45);
+  }
+
+  .cp-text-glow-cyan {
+    text-shadow:
+      0 0 10px rgba(10, 189, 198, 0.75),
+      0 0 20px rgba(10, 189, 198, 0.35);
+  }
+
+  .cp-title-workspace {
+    @apply font-bold text-white;
+    text-shadow:
+      0 0 12px rgba(234, 0, 217, 0.75),
+      0 0 28px rgba(10, 189, 198, 0.45);
+  }
+
+  .cp-header-gradient-border {
+    border-bottom: 2px solid transparent;
+    border-image: linear-gradient(90deg, #711c91, #0abdc6) 1;
+  }
+
+  .cp-alert-error {
+    @apply rounded-lg border border-[#ea00d9]/60 bg-[#711c91]/40 px-3.5 py-2.5 text-sm text-[#ea00d9];
+    box-shadow: 0 0 12px rgba(234, 0, 217, 0.25);
+  }
+
+  .cp-table-shell {
+    @apply overflow-x-auto rounded-xl border border-[#711c91] bg-[#133e7c]/60 backdrop-blur-sm;
+    box-shadow:
+      0 0 18px rgba(113, 28, 145, 0.4),
+      0 0 30px rgba(10, 189, 198, 0.1);
+  }
 }
 
 h1,

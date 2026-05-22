@@ -1,0 +1,514 @@
+Consideraciones
+Al finalizar la prueba se debe enviar como mensaje al correo stefany.rincon@software-colombia.com con el
+siguiente asunto [Nombre completo del aspirante] - [No. Documento de identidad] - Prueba Full Stack.
+Requisitos obligatorios de entrega y criterios de exclusión
+El incumplimiento de cualquiera de los siguientes dos puntos resultará en el rechazo automático de la prueba sin
+derecho a revisión del código:
+1. Entrega vía repositorio público: El código debe ser entregado mediante un enlace a un repositorio
+público accesible (GitHub, GitLab o Bitbucket). No se aceptarán archivos ZIP, adjuntos por correo o
+enlaces a carpetas de Google Drive/OneDrive.
+2. Ejecución 100% en Docker: La solución completa (Base de datos con su script de datos pre-cargados,
+Back-end y Front-end) debe ser capaz de levantarse localmente utilizando Docker. Se debe incluir un
+archivo docker-compose.yml (y sus respectivos Dockerfile) de manera que con solo ejecutar el comando
+docker compose up --build en la raíz del proyecto, toda la aplicación quede funcional. Las instrucciones
+exactas de ejecución deben estar documentadas en el README.md.
+
+Desarrollo de la prueba
+Prueba técnica: Sistema SaaS Multi-Tenant
+Contexto
+Estamos construyendo el MVP de un SaaS de gestión de Proyectos. El sistema debe permitir que un usuario
+pertenezca a múltiples espacios de trabajo (Workspaces). El reto principal es que el nivel de acceso de un usuario
+cambia dependiendo del Workspace en el que se encuentre activo.
+Requerimientos del negocio
+1. Dentro de un Workspace, se pueden crear Proyectos.
+2. Reglas de acceso por rol:
+● Admin - Puede crear, editar, eliminar proyectos.
+● Editor - Solo puede crear y editar proyectos.
+● Lector - Solo puede ver los proyectos.
+Alcance y simplificaciones ¡Leer Atentamente!
+1. NO es necesario desarrollar pantallas ni endpoints para registrar Usuarios ni crear nuevos Workspaces.
+2. Se requiere que incluyas un script de base de datos con datos pre-cargados para pruebas. El script debe
+contener al menos:
+● 1 Usuario de prueba.
+● 2 Workspaces distintos: Workspace Alfa y Workspace Beta.
+● El usuario debe estar asignado a Workspace Alfa como Admin y a Workspace Beta como Lector.
+● Un par de Proyectos de ejemplo creados en cada Workspace.
+Requerimientos del Back-end (Java, Python o C#)
+Deberás exponer los siguientes endpoints estructurados para manejar el contexto del Workspace:
+1. POST /api/auth/login: Autentica al Usuario (credenciales fijas del usuario pre-cargado). Debe retornar los
+datos del Usuario y el listado de Workspaces a los que tiene acceso.
+2. POST /api/auth/token: (Intercambio de contexto). Recibe el Workspace seleccionado por el usuario y
+genera el token de acceso final.
+3. GET /api/projects: Retorna los Proyectos del Workspace activo. Requiere autenticación y autorización.
+4. POST /api/projects: Crea un Proyecto en el Workspace activo. Requiere autenticación y autorización.
+Debe validar que el rol sea Admin o Editor. Si es Lector, debe retornar un error.
+Requerimientos del Front-end (Angular o React)
+1. Pantalla de Login: Formulario básico para ingresar las credenciales del Usuario pre-cargado.
+2. Selector de Workspace: Tras el login, una vista o modal simple que muestre los Workspaces disponibles
+devueltos por la API para que el usuario elija uno.
+3. Dashboard de Proyectos: Muestra la lista de Proyectos del Workspace seleccionado.
+● Si el usuario entró al Workspace donde es Admin o Editor, debe estar visible un botón de "Crear
+Proyecto".
+● Si entró al Workspace donde es Lector, el botón de "Crear Proyecto" debe estar oculto o deshabilitado.
+
+
+BACKEND contexto readme:
+# 🗂️ Project Manager API — Software Colombia Servicios Informáticos S.A.S
+
+> API reactiva para la gestión de proyectos en un entorno **SaaS Multi-Tenant**, donde un usuario puede pertenecer a múltiples espacios de trabajo (*Workspaces*) con roles diferenciados por contexto (**Admin**, **Editor**, **Lector**), implementada con Spring WebFlux y arquitectura hexagonal.
+ 
+---
+
+## 🛠️ Stack Tecnológico
+
+| Capa | Tecnología |
+|---|---|
+| Lenguaje | Java 21 |
+| Framework | Spring Boot 3.5 (WebFlux — Programación Reactiva) |
+| Seguridad | Spring Security + JWT (JSON Web Token) |
+| Persistencia | R2DBC + PostgreSQL (no bloqueante) |
+| Build Tool | Gradle |
+| Contenedores | Docker + Docker Compose |
+| Arquitectura | Hexagonal (Ports & Adapters) |
+ 
+---
+
+## 📐 Decisiones de Arquitectura
+
+### ¿Por qué WebFlux?
+Spring WebFlux permite manejar alta concurrencia con bajo consumo de hilos mediante programación reactiva (Project Reactor). Ideal para APIs que deben escalar sin bloquear recursos mientras esperan respuestas de base de datos o servicios externos.
+
+### ¿Por qué Arquitectura Hexagonal?
+Separa completamente la lógica de negocio (dominio) de los detalles de infraestructura (base de datos, seguridad, HTTP). Esto permite:
+- Cambiar la base de datos sin tocar el dominio.
+- Testear la lógica de negocio de forma aislada.
+- Mantener un código desacoplado y extensible.
+```
+src/
+├── application/         # Casos de uso (orquestación)
+├── domain/              # Entidades, puertos e interfaces puras
+└── infrastructure/
+    ├── adapters/        # Implementaciones de persistencia (R2DBC)
+    ├── config/          # Seguridad, JWT, configuración global
+    └── entrypoints/     # Handlers y routers funcionales (WebFlux)
+```
+
+### ¿Por qué dos tokens JWT?
+El flujo de autenticación maneja dos tokens con responsabilidades distintas:
+
+```
+POST /auth/login
+  └─► preAuthToken (5 min) — identifica al usuario, lista sus workspaces
+ 
+POST /auth/token  (con preAuthToken + workspaceId)
+  └─► accessToken (1 hora) — contiene workspaceId + role del contexto activo
+```
+
+Esto garantiza que el `role` y el `workspaceId` estén embebidos en el token de acceso, manteniendo el sistema **stateless** sin consultar la base de datos en cada request.
+
+### Seguridad
+Un filtro JWT personalizado (`JwtAuthenticationFilter`) intercepta cada request, valida el token criptográficamente y construye el `AuthPrincipal` con `userId`, `workspaceId` y `role`. Spring Security evalúa los permisos por ruta sin necesidad de repetir validaciones en los handlers.
+ 
+---
+
+## ✅ Requisitos Previos
+
+Para ejecutar con Docker (**recomendado**):
+- [Docker](https://www.docker.com/) instalado y corriendo.
+- [Docker Compose](https://docs.docker.com/compose/) v2+.
+  Para ejecutar en local sin Docker:
+- JDK 21+
+- PostgreSQL 16+
+- Gradle 8+
+---
+
+## 🚀 Ejecución con Docker (Recomendado)
+
+> Con un solo comando toda la aplicación queda funcional: base de datos con datos precargados + backend.
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/Jaiderin123/software-colombia-technical-test.git
+cd software-colombia-technical-test
+```
+
+### 2. Levantar los servicios
+
+```bash
+docker compose up --build
+```
+
+> La primera vez tarda unos minutos mientras descarga las imágenes y compila el proyecto.
+
+### 3. Verificar que está corriendo
+
+```
+✅ postgres-db   → localhost:5432
+✅ backend       → localhost:8080
+```
+
+### 4. Detener los servicios
+
+```bash
+docker compose down
+```
+
+> ⚠️ Al bajar los contenedores, la base de datos se reinicializa con los datos del script `init.sql` al volver a levantarlos. Esto garantiza un entorno limpio y reproducible.
+ 
+---
+
+## ⚙️ Ejecución en Local (Sin Docker)
+
+### 1. Configurar variables de entorno
+
+Crea un archivo `.env` en la raíz o expórtalas en tu terminal:
+
+```env
+DATABASE_ENDPOINT=localhost:5432
+DATABASE_NAME=project_manager_db
+DATABASE_USERNAME=postgres
+DATABASE_PASSWORD=password123
+JWT_SECRET=CR0zMxXVfqMzeCsQJcEnJjhkphcScyueBh3b8Eq6l6S
+APP_BASE_PATH=/api/v1
+```
+
+### 2. Crear la base de datos y cargar el script
+
+```bash
+docker compose up --build postgres-db -d
+```
+
+> Esto levanta únicamente el contenedor de PostgreSQL con los datos precargados del script `init.sql`. El flag `-d` lo ejecuta en segundo plano.
+
+### 3. Ejecutar la aplicación
+
+```bash
+./gradlew bootRun
+```
+ 
+---
+
+## 🔐 Usuarios Precargados
+
+Todos los usuarios tienen la misma contraseña: **`admin123`**
+
+| Email | Nombre | Workspace Alfa | Workspace Beta |
+|---|---|---|---|
+| `test@software-colombia.com` | Usuario Prueba | ADMIN | LECTOR |
+| `carlos.dev@software-colombia.com` | Carlos Developer | EDITOR | ADMIN |
+| `laura.qa@software-colombia.com` | Laura QA | LECTOR | EDITOR |
+| `andres.pm@software-colombia.com` | Andres PM | ADMIN | ADMIN |
+| `sofia.design@software-colombia.com` | Sofia UI/UX | EDITOR | LECTOR |
+ 
+---
+
+## 📡 Documentación de Endpoints
+
+Base URL: `http://localhost:8080/api/v1`
+
+
+## 🧪 Colección de Postman
+
+Para probar los endpoints sin configuración manual, importa la colección incluida en el repositorio:
+
+1. Abrir **Postman**.
+2. Click en **Import**.
+3. Seleccionar el archivo `backend-postman-collection.json` en la raíz del proyecto.
+4. La colección incluye todos los endpoints con sus scripts de automatización para guardar el `preAuthToken` y el `accessToken` entre requests automáticamente.
+---
+
+## 🧱 Principios Aplicados
+
+- **SOLID** — cada clase tiene una responsabilidad única y clara.
+- **DRY** — configuración centralizada (rutas públicas en `application.yml`, propiedades en `SecurityProperties`).
+- **KISS** — flujos simples y directos sin complejidad innecesaria.
+- **Clean Code** — nombres descriptivos, métodos cortos, sin comentarios redundantes.
+- **Stateless** — sin sesiones en servidor; toda la información de contexto viaja en el JWT.
+---
+
+## 📁 Estructura del Proyecto
+
+```
+src/main/java/com/softwarecolombia/projectmanager/
+├── application/
+│   └── usecase/
+│       ├── auth/         # LoginAppUserService, LoginWorkspaceContextService
+│       └── project/      # CreateProjectService, GetProjectsByWorkspaceService
+├── domain/
+│   ├── project/          # Modelo Project, puertos in/out
+│   ├── user/             # Modelo AppUser, puertos in/out
+│   ├── workspace/        # Modelo WorkspaceWithUserRole, puertos out
+│   └── shared/           # Excepciones, utilidades de dominio
+└── infrastructure/
+    ├── adapters/
+    │   └── persistence/  # Implementaciones R2DBC por entidad
+    ├── config/
+    │   └── security/     # JWT, filtros, Spring Security config
+    └── entrypoints/
+        ├── auth/         # AuthHandler + AuthRouterConfig
+        └── project/      # ProjectHandler + ProjectRouterConfig
+```
+ 
+---
+
+<div align="center">
+  <sub>Desarrollado por <strong>Jaider Betancur</strong> ( <strong>torrezjaider10@gmail.com</strong> ) como prueba técnica para Software Colombia Servicios Informáticos S.A.S.</sub>
+</div>
+
+POSTMAN COLLECTION con los endpoints del backend:
+{
+  "info": {
+    "_postman_id": "d158963e-2bb4-4061-8672-9823d5ca9783",
+    "name": "Software Colombia Servicios Informáticos S.A.S",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "12878701",
+    "_collection_link": "https://go.postman.co/collection/12878701-d158963e-2bb4-4061-8672-9823d5ca9783?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Pre Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let jsonData = pm.response.json();",
+                  "",
+                  "if (jsonData.data.preAuthToken) {",
+                  "    pm.collectionVariables.set(\"jwt_pre_auth_token\", jsonData.data.preAuthToken);",
+                  "    console.log(\"✅ preAuthToken guardado\");",
+                  "} else {",
+                  "    console.log(\"❌ No se encontró el token\");",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"test@software-colombia.com\",\n    \"password\": \"admin123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/auth/login",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login & Get Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let jsonData = pm.response.json();",
+                  "",
+                  "if (jsonData.data) {",
+                  "    pm.collectionVariables.set(\"jwt_token\", jsonData.data.preAuthToken);",
+                  "    console.log(\"✅ preAuthToken guardado\");",
+                  "} else {",
+                  "    console.log(\"❌ No se encontró el token\");",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_pre_auth_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/auth/token?workspaceRequest_Id=1",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "token"
+              ],
+              "query": [
+                {
+                  "key": "workspaceRequest_Id",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Project",
+      "item": [
+        {
+          "name": "Get Projects",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/project/",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "project",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Project",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"New Workspace Test wihtout permission\",\n    \"description\": \"This is a test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/project/",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "project",
+                ""
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "jwt_pre_auth_token",
+      "value": ""
+    },
+    {
+      "key": "jwt_token",
+      "value": ""
+    }
+  ]
+}
